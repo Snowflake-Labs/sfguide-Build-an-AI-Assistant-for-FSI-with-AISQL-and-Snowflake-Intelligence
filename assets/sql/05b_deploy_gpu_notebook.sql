@@ -1,23 +1,23 @@
-ALTER SESSION SET QUERY_TAG = '''{"origin":"sf_sit-is", "name":"Build an AI Assistant for FSI using AISQL and Snowflake Intelligence", "version":{"major":1, "minor":0},"attributes":{"is_quickstart":0, "source":"sql"}}''';
+ALTER SESSION SET QUERY_TAG = '''{"origin":"sf_sit-is", "name":"Build an AI Assistant for FSI using AISQL and Snowflake Intelligence", "version":{"major":1, "minor":0},"attributes":{"is_quickstart":1, "source":"sql"}}''';
 
 -- =====================================================
 -- Deploy GPU-Enabled Notebook (OPTIONAL)
 -- =====================================================
 -- This script deploys Notebook 3 (BUILD_A_QUANTITIVE_MODEL) which requires
--- GPU compute pool (INSTANCE_FAMILY = GPU_NV_S)
+-- Snowflake ML Runtime GPU 1.0 on system GPU compute pool
 --
 -- ⚠️ IMPORTANT: GPU compute pools are not available in all regions
 --
--- If you receive an error about GPU_NV_S not being available:
+-- If you receive an error about GPU not being available:
 -- 1. Skip this script - the rest of the quickstart will work without it
 -- 2. OR use a different region that supports GPU
--- 3. The pre-trained ML model is already available in 08_setup_ml_infrastructure.sql
+-- 3. The pre-trained ML model is already available in 08_custom_agent_tools.sql
 --
 -- To check GPU availability in your region, contact Snowflake support or
 -- check: https://docs.snowflake.com/en/user-guide/ui-snowsight-notebooks-compute-pool
 -- =====================================================
 
--- Switch back to ACCOUNTADMIN for creating compute pool
+-- Use ACCOUNTADMIN for GPU compute pool access
 USE ROLE ACCOUNTADMIN;
 
 -- Create stages for ML notebooks (if not already created)
@@ -27,39 +27,40 @@ create stage if not exists ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.TRAIN_AND_REGISTE
 -- Notebook files already uploaded in 05_deploy_notebooks.sql (NOTEBOOK3 stage)
 
 -- =====================================================
--- Create GPU Compute Pool
+-- Grant System GPU Compute Pool Access
 -- =====================================================
--- This requires GPU_NV_S instance family to be available in your region
+-- Using Snowflake's system-managed GPU compute pool
+-- No need to create custom compute pool
 
-CREATE COMPUTE POOL if not exists CP_GPU_NV_S
+-- GPU compute pool will be created below
+
+-- Grant notebook creation privileges to ACCOUNTADMIN
+GRANT CREATE NOTEBOOK ON SCHEMA ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA TO ROLE ACCOUNTADMIN;
+
+-- Continue with ACCOUNTADMIN to create notebooks
+USE ROLE ACCOUNTADMIN;
+
+-- =====================================================
+-- Create GPU-Enabled Notebook with ML Runtime
+-- =====================================================
+
+-- Create compute pool for GPU
+CREATE COMPUTE POOL IF NOT EXISTS CP_GPU_NV_S
   MIN_NODES = 1
   MAX_NODES = 1
   INSTANCE_FAMILY = GPU_NV_S
   INITIALLY_SUSPENDED = TRUE
   AUTO_RESUME = TRUE
-  AUTO_SUSPEND_SECS = 300; 
-
--- Grant compute pool usage to ATTENDEE_ROLE
-GRANT USAGE ON COMPUTE POOL CP_GPU_NV_S TO ROLE ATTENDEE_ROLE;
-GRANT MONITOR ON COMPUTE POOL CP_GPU_NV_S TO ROLE ATTENDEE_ROLE;
-
--- Grant notebook creation privileges to ATTENDEE_ROLE
-GRANT CREATE NOTEBOOK ON SCHEMA ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA TO ROLE ATTENDEE_ROLE;
-
--- Switch to ATTENDEE_ROLE to create notebooks (so they own them)
-USE ROLE ATTENDEE_ROLE;
-
--- =====================================================
--- Create GPU-Enabled Notebook
--- =====================================================
+  AUTO_SUSPEND_SECS = 300;
 
 CREATE OR REPLACE NOTEBOOK ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA."3_BUILD_A_QUANTITIVE_MODEL"
     FROM '@ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.NOTEBOOK3'
     MAIN_FILE = '3_BUILD_A_QUANTITIVE_MODEL.ipynb'
     QUERY_WAREHOUSE = 'DEFAULT_WH'
-    COMPUTE_POOL='CP_GPU_NV_S'
-    -- Note: Compute pools ignore environment.yml - using GPU runtime with pre-installed ML packages
-    RUNTIME_NAME='SYSTEM$GPU_RUNTIME_3_11';  -- Has lightgbm, scikit-learn, etc. pre-installed
+    COMPUTE_POOL = 'CP_GPU_NV_S'
+    -- Note: Compute pools ignore environment.yml - using Snowflake basic runtime instead
+    RUNTIME_NAME = 'SYSTEM$BASIC_RUNTIME'
+    COMMENT = 'GPU notebook using Snowflake ML Runtime';
 
 ALTER NOTEBOOK ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA."3_BUILD_A_QUANTITIVE_MODEL" ADD LIVE VERSION FROM LAST;
 
@@ -69,7 +70,8 @@ ALTER NOTEBOOK ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA."3_BUILD_A_QUANTITIVE_MODEL" 
 
 SELECT 'GPU notebook deployed successfully!' AS status,
        'Notebook: 3_BUILD_A_QUANTITIVE_MODEL' AS deployed,
-       'Compute Pool: CP_GPU_NV_S (GPU_NV_S)' AS gpu_pool,
+       'Compute Pool: CP_GPU_NV_S' AS gpu_pool,
+       'Runtime: SYSTEM$BASIC_RUNTIME' AS runtime,
        'Total Notebooks: 4 (including GPU)' AS total;
 
 -- =====================================================
@@ -84,7 +86,7 @@ SELECT 'GPU notebook deployed successfully!' AS status,
 -- ❌ If this script failed with GPU_NV_S error:
 --    - GPU is not available in your region
 --    - You still have 3 working notebooks (1, 2, 4, 5)
---    - Pre-trained ML model is available in 08_setup_ml_infrastructure.sql
+--    - Pre-trained ML model is available in 08_custom_agent_tools.sql
 --    - The agent can still make predictions using the pre-trained model
 --
 -- Continue with: 06_deploy_documentai.sql

@@ -1,7 +1,7 @@
 -- =====================================================
 -- FSI Cortex Assistant - Account Configuration
 -- =====================================================
--- Run as ACCOUNTADMIN
+-- Run as ACCOUNTADMIN (all scripts use ACCOUNTADMIN)
 -- =====================================================
 
 USE ROLE ACCOUNTADMIN;
@@ -31,51 +31,20 @@ COMMENT = 'Warehouse for Snowflake notebooks';
 
 USE WAREHOUSE DEFAULT_WH;
 
--- Request Cybersyn listing (financial data)
-CALL SYSTEM$REQUEST_LISTING_AND_WAIT('GZTYZ1US93D', 60);
-
-
 -- =====================================================
--- Create Attendee Role
+-- Grant Cortex AI privileges to ACCOUNTADMIN
 -- =====================================================
 
-USE ROLE SECURITYADMIN;
-
-CREATE ROLE IF NOT EXISTS ATTENDEE_ROLE
-COMMENT = 'Role for FSI Cortex Assistant attendees';
-
--- Grant to ACCOUNTADMIN for visibility
-GRANT ROLE ATTENDEE_ROLE TO ROLE ACCOUNTADMIN;
-
--- Grant privileges
-USE ROLE ACCOUNTADMIN;
-
-GRANT CREATE DATABASE ON ACCOUNT TO ROLE ATTENDEE_ROLE;
-GRANT CREATE ROLE ON ACCOUNT TO ROLE ATTENDEE_ROLE;
-GRANT CREATE WAREHOUSE ON ACCOUNT TO ROLE ATTENDEE_ROLE;
-GRANT MANAGE GRANTS ON ACCOUNT TO ROLE ATTENDEE_ROLE;
-GRANT CREATE INTEGRATION ON ACCOUNT TO ROLE ATTENDEE_ROLE;
-GRANT IMPORT SHARE ON ACCOUNT TO ROLE ATTENDEE_ROLE;
-GRANT CREATE STREAMLIT ON ACCOUNT TO ROLE ATTENDEE_ROLE;
-GRANT CREATE COMPUTE POOL ON ACCOUNT TO ROLE ATTENDEE_ROLE;
-
--- Grant warehouse usage
-GRANT USAGE ON WAREHOUSE DEFAULT_WH TO ROLE ATTENDEE_ROLE;
-GRANT USAGE ON WAREHOUSE NOTEBOOKS_WH TO ROLE ATTENDEE_ROLE;
-GRANT OPERATE ON WAREHOUSE DEFAULT_WH TO ROLE ATTENDEE_ROLE;
-GRANT OPERATE ON WAREHOUSE NOTEBOOKS_WH TO ROLE ATTENDEE_ROLE;
-
--- Grant Cortex AI privileges
-GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE ATTENDEE_ROLE;
-GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE ATTENDEE_ROLE;
+GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE ACCOUNTADMIN;
+GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE ACCOUNTADMIN;
 
 -- =====================================================
 -- Create Database and Schemas
 -- =====================================================
 
-USE ROLE ATTENDEE_ROLE;
-
-CREATE DATABASE IF NOT EXISTS ACCELERATE_AI_IN_FSI
+-- CREATE OR REPLACE ensures a clean slate each time
+-- Git repo is safely in SNOWFLAKE_QUICKSTART_REPOS (won't be affected)
+CREATE OR REPLACE DATABASE ACCELERATE_AI_IN_FSI
 COMMENT = 'FSI Cortex Assistant - Multi-Modal AI Platform';
 
 USE DATABASE ACCELERATE_AI_IN_FSI;
@@ -83,6 +52,7 @@ USE DATABASE ACCELERATE_AI_IN_FSI;
 CREATE SCHEMA IF NOT EXISTS DEFAULT_SCHEMA;
 CREATE SCHEMA IF NOT EXISTS DOCUMENT_AI;
 CREATE SCHEMA IF NOT EXISTS CORTEX_ANALYST;
+-- Note: GIT_REPOS is in separate SNOWFLAKE_QUICKSTART_REPOS database (created in Step 2)
 
 -- =====================================================
 -- Add descriptive comments to schemas
@@ -124,6 +94,33 @@ $$Cortex Analyst schema containing:
   - SNOWFLAKE_ANALYSTS_VIEW (Snowflake deep-dive)
 • Purpose: Text-to-SQL with Cortex Analyst
 • Users can ask questions in plain English$$;
+
+-- =====================================================
+-- External Access Integration for Web Search
+-- =====================================================
+-- Enables the WEB_SEARCH function to access DuckDuckGo
+
+CREATE OR REPLACE NETWORK RULE ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.SNOWFLAKE_INTELLIGENCE_WEBACCESS_RULE
+  MODE = EGRESS
+  TYPE = HOST_PORT
+  VALUE_LIST = ('0.0.0.0:80', '0.0.0.0:443');
+
+CREATE OR REPLACE EXTERNAL ACCESS INTEGRATION SNOWFLAKE_INTELLIGENCE_EXTERNALACCESS_INTEGRATION
+  ALLOWED_NETWORK_RULES = (ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.SNOWFLAKE_INTELLIGENCE_WEBACCESS_RULE)
+  ENABLED = true;
+
+GRANT USAGE ON INTEGRATION SNOWFLAKE_INTELLIGENCE_EXTERNALACCESS_INTEGRATION TO ROLE PUBLIC;
+
+-- =====================================================
+-- Email Notification Integration
+-- =====================================================
+-- Enables the SEND_EMAIL_NOTIFICATION procedure
+
+CREATE OR REPLACE NOTIFICATION INTEGRATION snowflake_intelligence_email_int
+  TYPE = EMAIL
+  ENABLED = TRUE;
+
+GRANT USAGE ON INTEGRATION snowflake_intelligence_email_int TO ROLE PUBLIC;
 
 -- =====================================================
 -- Configuration Complete!

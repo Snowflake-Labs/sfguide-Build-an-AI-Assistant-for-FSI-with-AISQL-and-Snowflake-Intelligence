@@ -1,15 +1,29 @@
-ALTER SESSION SET QUERY_TAG = '''{"origin":"sf_sit-is", "name":"Build an AI Assistant for FSI using AISQL and Snowflake Intelligence", "version":{"major":1, "minor":0},"attributes":{"is_quickstart":0, "source":"sql"}}''';
-use role ATTENDEE_ROLE;
+ALTER SESSION SET QUERY_TAG = '''{"origin":"sf_sit-is", "name":"Build an AI Assistant for FSI using AISQL and Snowflake Intelligence", "version":{"major":1, "minor":0},"attributes":{"is_quickstart":1, "source":"sql"}}''';
+
+-- Create SNOWFLAKE_INTELLIGENCE database and AGENTS schema if they don't exist
+USE ROLE ACCOUNTADMIN;
+CREATE DATABASE IF NOT EXISTS SNOWFLAKE_INTELLIGENCE
+  COMMENT = 'Database for Snowflake Intelligence Agents and AI capabilities';
+CREATE SCHEMA IF NOT EXISTS SNOWFLAKE_INTELLIGENCE.AGENTS
+  COMMENT = 'Schema for storing Snowflake Intelligence Agents';
+
+-- Grant permissions to ACCOUNTADMIN
+GRANT USAGE ON DATABASE SNOWFLAKE_INTELLIGENCE TO ROLE ACCOUNTADMIN;
+GRANT USAGE ON SCHEMA SNOWFLAKE_INTELLIGENCE.AGENTS TO ROLE ACCOUNTADMIN;
+GRANT CREATE AGENT ON SCHEMA SNOWFLAKE_INTELLIGENCE.AGENTS TO ROLE ACCOUNTADMIN;
+
+USE ROLE ACCOUNTADMIN;
 
 
 CREATE STAGE IF NOT EXISTS ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.cortex_analyst
   DIRECTORY = (enable = true)
   ENCRYPTION = (type = 'snowflake_sse');
 
-
-PUT file:///../semantic_models/semantic_model.yaml @ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.cortex_analyst auto_compress = false overwrite = true;
-PUT file:///../semantic_models/analyst_sentiments.yaml @ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.cortex_analyst auto_compress = false overwrite = true;
-
+-- Copy YAML files from Git repository to stage
+COPY FILES
+INTO @ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.cortex_analyst
+FROM @SNOWFLAKE_QUICKSTART_REPOS.GIT_REPOS.ACCELERATE_AI_IN_FSI_REPO/branches/main/assets/semantic_models/
+FILES = ('semantic_model.yaml', 'analyst_sentiments.yaml');
 
 ALTER STAGE ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.cortex_analyst REFRESH;
 
@@ -18,6 +32,145 @@ ALTER STAGE ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.cortex_analyst REFRESH;
 -- Set database and warehouse context so tables and search services can be found across schemas
 USE DATABASE ACCELERATE_AI_IN_FSI;
 USE WAREHOUSE DEFAULT_WH;
+
+-- =====================================================
+-- CREATE STUB TABLES FOR SEMANTIC VIEWS
+-- =====================================================
+-- These tables are required for semantic view creation
+-- They will be dropped after semantic views are created
+-- Users will create the real tables with data using notebooks
+-- =====================================================
+
+-- Stub for INFOGRAPHICS_FOR_SEARCH (created by Notebook 4)
+CREATE OR REPLACE TABLE ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.INFOGRAPHICS_FOR_SEARCH (
+    TICKER VARCHAR,
+    COMPANY_NAME VARCHAR,
+    COMPANY_TICKER VARCHAR,
+    BRANDING VARCHAR,
+    TEXT VARCHAR,
+    CUSTOMERS_1M_PLUS VARCHAR,
+    FREE_CASH_FLOW VARCHAR,
+    GROSS_MARGIN VARCHAR,
+    NET_REVENUE_RETENTION VARCHAR,
+    OPERATING_MARGIN VARCHAR,
+    PRODUCT_REVENUE VARCHAR,
+    RELATIVE_PATH VARCHAR,
+    REPORT_PERIOD VARCHAR,
+    RPO VARCHAR,
+    RPO_GROWTH VARCHAR,
+    SERVICES_REVENUE VARCHAR,
+    TOTAL_CUSTOMERS VARCHAR,
+    TOTAL_REVENUE VARCHAR,
+    URL VARCHAR,
+    YOY_GROWTH VARCHAR
+);
+
+-- Stub for VW_FINANCIAL_SUMMARY (created by Notebook 1)
+CREATE OR REPLACE VIEW ACCELERATE_AI_IN_FSI.DOCUMENT_AI.VW_FINANCIAL_SUMMARY AS
+SELECT 
+    'stub' AS COMPANY,
+    'stub' AS TICKER,
+    'stub' AS PERIOD,
+    'stub' AS RELATIVE_PATH,
+    'stub' AS TOTAL_REVENUE_Q2_2024,
+    'stub' AS TOTAL_REVENUE_Q2_2025,
+    'stub' AS YOY_GROWTH,
+    'stub' AS GROSS_MARGIN,
+    'stub' AS OPERATING_MARGIN,
+    'stub' AS FREE_CASH_FLOW,
+    'stub' AS NRR,
+    'stub' AS TOTAL_CUSTOMERS
+WHERE 1=0;
+
+-- Stub for VW_INCOME_STATEMENT (created by Notebook 1)
+CREATE OR REPLACE VIEW ACCELERATE_AI_IN_FSI.DOCUMENT_AI.VW_INCOME_STATEMENT AS
+SELECT 
+    'stub' AS COMPANY,
+    'stub' AS TICKER,
+    'stub' AS PERIOD,
+    'stub' AS RELATIVE_PATH,
+    'stub' AS LINE_ITEM,
+    'stub' AS Q2_FY2024,
+    'stub' AS Q2_FY2025,
+    1 AS ROW_NUM
+WHERE 1=0;
+
+-- Stub for VW_KPI_METRICS (created by Notebook 1)
+CREATE OR REPLACE VIEW ACCELERATE_AI_IN_FSI.DOCUMENT_AI.VW_KPI_METRICS AS
+SELECT 
+    'stub' AS COMPANY,
+    'stub' AS TICKER,
+    'stub' AS PERIOD,
+    'stub' AS RELATIVE_PATH,
+    'stub' AS KPI_NAME,
+    'stub' AS KPI_VALUE,
+    1 AS ROW_NUM
+WHERE 1=0;
+
+-- Stub for ANALYST_REPORTS (created by Notebook 1)
+CREATE OR REPLACE TABLE ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.ANALYST_REPORTS (
+    RELATIVE_PATH VARCHAR,
+    URL VARCHAR,
+    FILE_URL VARCHAR,
+    RATING VARCHAR,
+    DATE_REPORT DATE,
+    CLOSE_PRICE FLOAT,
+    PRICE_TARGET FLOAT,
+    GROWTH FLOAT,
+    NAME_OF_REPORT_PROVIDER VARCHAR,
+    DOCUMENT_TYPE VARCHAR,
+    DOCUMENT VARCHAR,
+    SUMMARY VARCHAR,
+    FULL_TEXT VARCHAR
+);
+
+-- Stub for SENTIMENT_ANALYSIS (created by Notebook 2)
+CREATE OR REPLACE TABLE ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.SENTIMENT_ANALYSIS (
+    RELATIVE_PATH VARCHAR,
+    SENTIMENT VARCHAR,
+    OVERALL FLOAT,
+    COST FLOAT,
+    INNOVATION FLOAT,
+    PRODUCTIVITY FLOAT,
+    COMPETITIVENESS FLOAT,
+    CONSUMPTION FLOAT
+);
+
+-- Stub for TRANSCRIBED_EARNINGS_CALLS_WITH_SENTIMENT (created by Notebook 2)
+CREATE OR REPLACE TABLE ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.TRANSCRIBED_EARNINGS_CALLS_WITH_SENTIMENT (
+    RELATIVE_PATH VARCHAR,
+    SPEAKER VARCHAR,
+    SPEAKER_NAME VARCHAR,
+    AUDIO_DURATION_SECONDS FLOAT,
+    START_TIME FLOAT,
+    END_TIME FLOAT,
+    SEGMENT_TEXT VARCHAR,
+    SENTIMENT FLOAT
+);
+
+-- Stub for TRANSCRIPTS_BY_MINUTE (created by Notebook 2)
+CREATE OR REPLACE TABLE ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.TRANSCRIPTS_BY_MINUTE (
+    RELATIVE_PATH VARCHAR,
+    SPEAKER VARCHAR,
+    SPEAKER_NAME VARCHAR,
+    MINUTES INTEGER,
+    SENTIMENT FLOAT,
+    TEXT VARCHAR
+);
+
+-- Stub for SENTIMENT_WITH_TRANSCRIPTS_FOR_SEARCH (view created by script 02, but needs stub for semantic view)
+CREATE OR REPLACE VIEW ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.SENTIMENT_WITH_TRANSCRIPTS_FOR_SEARCH AS
+SELECT 
+    'stub' AS PRIMARY_TICKER,
+    CURRENT_TIMESTAMP() AS EVENT_TIMESTAMP,
+    'stub' AS EVENT_TYPE,
+    CURRENT_TIMESTAMP() AS CREATED_AT,
+    0 AS SENTIMENT_SCORE,
+    0 AS UNIQUE_ANALYST_COUNT,
+    'stub' AS SENTIMENT_REASON,
+    'stub' AS FULL_TRANSCRIPT_TEXT,
+    0 AS TRANSCRIPT_LENGTH
+WHERE 1=0;
 
 CREATE OR REPLACE SEMANTIC VIEW ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.COMPANY_DATA_8_CORE_FEATURED_TICKERS
 	TABLES (
@@ -54,8 +207,7 @@ CREATE OR REPLACE SEMANTIC VIEW ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.COMPANY_DATA
 	)
 	DIMENSIONS (
 		INFOGRAPHICS_FOR_SEARCH.BRANDING AS BRANDING 
-			COMMENT='CatalogX provides the unified governance layer for the modern data stack, making data governance no longer optional but systematically manageable across heterogeneous environments.' 
-			WITH CORTEX SEARCH SERVICE DEFAULT_SCHEMA.INFOGRAPHICS_SEARCH,
+			COMMENT='CatalogX provides the unified governance layer for the modern data stack, making data governance no longer optional but systematically manageable across heterogeneous environments.',
 		INFOGRAPHICS_FOR_SEARCH.COMPANY_NAME AS COMPANY_NAME 
 			COMMENT='The name of the company that created the infographic.',
 		INFOGRAPHICS_FOR_SEARCH.COMPANY_TICKER AS COMPANY_TICKER 
@@ -83,8 +235,7 @@ CREATE OR REPLACE SEMANTIC VIEW ACCELERATE_AI_IN_FSI.CORTEX_ANALYST.COMPANY_DATA
 		INFOGRAPHICS_FOR_SEARCH.SERVICES_REVENUE AS SERVICES_REVENUE 
 			COMMENT='The total revenue generated from services provided by the company.',
 		INFOGRAPHICS_FOR_SEARCH.TEXT AS TEXT 
-			COMMENT='DataFlex Analytics is a data-source-agnostic business intelligence and visualization platform that operates as the Switzerland of the BI ecosystem. Our mission is to help organizations extract actionable insights from wherever their data lives, without forcing them into proprietary storage solutions.' 
-			WITH CORTEX SEARCH SERVICE DEFAULT_SCHEMA.INFOGRAPHICS_SEARCH,
+			COMMENT='DataFlex Analytics is a data-source-agnostic business intelligence and visualization platform that operates as the Switzerland of the BI ecosystem. Our mission is to help organizations extract actionable insights from wherever their data lives, without forcing them into proprietary storage solutions.',
 		INFOGRAPHICS_FOR_SEARCH.TICKER AS TICKER 
 			COMMENT='Stock ticker symbol of a publicly traded company.',
 		INFOGRAPHICS_FOR_SEARCH.TOTAL_CUSTOMERS AS TOTAL_CUSTOMERS 
@@ -465,3 +616,25 @@ FROM SPECIFICATION $$
 
 
 $$;
+
+-- =====================================================
+-- DROP STUB TABLES/VIEWS
+-- =====================================================
+-- These were only needed for semantic view creation
+-- Users will create the real tables with data using notebooks
+-- =====================================================
+
+DROP TABLE IF EXISTS ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.INFOGRAPHICS_FOR_SEARCH;
+DROP VIEW IF EXISTS ACCELERATE_AI_IN_FSI.DOCUMENT_AI.VW_FINANCIAL_SUMMARY;
+DROP VIEW IF EXISTS ACCELERATE_AI_IN_FSI.DOCUMENT_AI.VW_INCOME_STATEMENT;
+DROP VIEW IF EXISTS ACCELERATE_AI_IN_FSI.DOCUMENT_AI.VW_KPI_METRICS;
+DROP TABLE IF EXISTS ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.ANALYST_REPORTS;
+DROP TABLE IF EXISTS ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.SENTIMENT_ANALYSIS;
+DROP TABLE IF EXISTS ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.TRANSCRIBED_EARNINGS_CALLS_WITH_SENTIMENT;
+DROP TABLE IF EXISTS ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.TRANSCRIPTS_BY_MINUTE;
+DROP VIEW IF EXISTS ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.SENTIMENT_WITH_TRANSCRIPTS_FOR_SEARCH;
+
+SELECT '✅ Cortex Analyst deployment complete!' AS status,
+       '📊 2 Semantic Views created' AS semantic_views,
+       '🤖 1 Agent created (One Ticker)' AS agent,
+       '📓 Run notebooks to populate tables with real data!' AS next_step;

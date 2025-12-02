@@ -20,30 +20,20 @@ CREATE STAGE IF NOT EXISTS ACCELERATE_AI_IN_FSI_SNOWMAIL_PKG.APP_CODE.SNOWMAIL_S
     COMMENT = 'Stage for SnowMail Native App artifacts';
 
 -- ========================================
--- Step 2: Upload Application Files
+-- Step 2: Upload Application Files from Git Repository
 -- ========================================
 
--- Note: PUT commands execute relative to where the SQL script runs from
--- Upload manifest.yml
-PUT file:///../native_app_snowmail/manifest.yml 
-    @ACCELERATE_AI_IN_FSI_SNOWMAIL_PKG.APP_CODE.SNOWMAIL_STAGE/ 
-    OVERWRITE=TRUE 
-    AUTO_COMPRESS=FALSE
-    SOURCE_COMPRESSION=NONE;
+-- Copy manifest.yml, setup.sql, and streamlit files from Git repository
+COPY FILES
+INTO @ACCELERATE_AI_IN_FSI_SNOWMAIL_PKG.APP_CODE.SNOWMAIL_STAGE/
+FROM @SNOWFLAKE_QUICKSTART_REPOS.GIT_REPOS.ACCELERATE_AI_IN_FSI_REPO/branches/main/assets/native_app_snowmail/
+FILES = ('manifest.yml', 'setup.sql');
 
--- Upload setup.sql
-PUT file:///../native_app_snowmail/setup.sql 
-    @ACCELERATE_AI_IN_FSI_SNOWMAIL_PKG.APP_CODE.SNOWMAIL_STAGE/ 
-    OVERWRITE=TRUE 
-    AUTO_COMPRESS=FALSE
-    SOURCE_COMPRESSION=NONE;
-
--- Upload Streamlit email_viewer.py
-PUT file:///../native_app_snowmail/streamlit/email_viewer.py 
-    @ACCELERATE_AI_IN_FSI_SNOWMAIL_PKG.APP_CODE.SNOWMAIL_STAGE/streamlit/ 
-    OVERWRITE=TRUE 
-    AUTO_COMPRESS=FALSE
-    SOURCE_COMPRESSION=NONE;
+-- Copy email_viewer.py to streamlit subdirectory
+COPY FILES
+INTO @ACCELERATE_AI_IN_FSI_SNOWMAIL_PKG.APP_CODE.SNOWMAIL_STAGE/streamlit/
+FROM @SNOWFLAKE_QUICKSTART_REPOS.GIT_REPOS.ACCELERATE_AI_IN_FSI_REPO/branches/main/assets/native_app_snowmail/streamlit/
+FILES = ('email_viewer.py');
 
 -- Verify files uploaded
 LIST @ACCELERATE_AI_IN_FSI_SNOWMAIL_PKG.APP_CODE.SNOWMAIL_STAGE;
@@ -87,6 +77,20 @@ CREATE APPLICATION SNOWMAIL
 -- ========================================
 -- Step 5: Grant Permissions to SnowMail Application
 -- ========================================
+
+-- Ensure EMAIL_PREVIEWS table exists (should be created in script 02)
+-- If script 02 hasn't been run, create a minimal version for SnowMail to work
+CREATE TABLE IF NOT EXISTS ACCELERATE_AI_IN_FSI.DEFAULT_SCHEMA.EMAIL_PREVIEWS (
+    EMAIL_ID VARCHAR(100) PRIMARY KEY,
+    RECIPIENT_EMAIL VARCHAR(500),
+    SUBJECT VARCHAR(1000),
+    HTML_CONTENT VARCHAR,
+    CREATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(),
+    TICKER VARCHAR(50),
+    RATING VARCHAR(50),
+    SENTIMENT VARCHAR(50)
+)
+COMMENT = 'Email previews for SnowMail Native App - populated by SEND_EMAIL_NOTIFICATION procedure';
 
 -- Grant database and schema access
 GRANT USAGE ON DATABASE ACCELERATE_AI_IN_FSI TO APPLICATION SNOWMAIL;
