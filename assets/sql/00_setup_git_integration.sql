@@ -29,7 +29,7 @@ USE SCHEMA GIT_REPOS;
 
 CREATE OR REPLACE API INTEGRATION git_api_integration
     API_PROVIDER = git_https_api
-    API_ALLOWED_PREFIXES = ('https://github.com/sfc-gh-boconnor/')
+    API_ALLOWED_PREFIXES = ('https://github.com/Snowflake-Labs/')
     ENABLED = TRUE
     COMMENT = 'API integration for GitHub access';
 
@@ -42,7 +42,7 @@ GRANT USAGE ON INTEGRATION git_api_integration TO ROLE ACCOUNTADMIN;
 
 CREATE OR REPLACE GIT REPOSITORY SNOWFLAKE_QUICKSTART_REPOS.GIT_REPOS.ACCELERATE_AI_IN_FSI_REPO
     API_INTEGRATION = git_api_integration
-    ORIGIN = 'https://github.com/sfc-gh-boconnor/Build-an-AI-Assistant-for-FSI-with-AISQL-and-Snowflake-Intelligence.git'
+    ORIGIN = 'https://github.com/Snowflake-Labs/sfguide-Build-an-AI-Assistant-for-FSI-with-AISQL-and-Snowflake-Intelligence.git'
     COMMENT = 'FSI Cortex Assistant quickstart repository';
 
 -- Grant READ permission on Git repository
