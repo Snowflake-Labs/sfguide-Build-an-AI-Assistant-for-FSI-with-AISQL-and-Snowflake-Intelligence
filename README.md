@@ -147,8 +147,7 @@ quickstart/
     ├── Notebooks/              → Snowflake notebooks
     ├── Streamlit/              → StockOne application
     ├── native_app_snowmail/    → SnowMail Native App
-    ├── semantic_models/        → YAML definitions
-    └── docs/                   → Troubleshooting, deployment notes
+    └── semantic_models/        → YAML definitions
 ```
 
 ---
@@ -174,8 +173,6 @@ EXECUTE IMMEDIATE FROM @SNOWFLAKE_QUICKSTART_REPOS.GIT_REPOS.ACCELERATE_AI_IN_FS
 ## Documentation
 
 - **[quickstart.md](quickstart.md)** - Complete step-by-step guide
-- **[assets/docs/TROUBLESHOOTING.md](assets/docs/TROUBLESHOOTING.md)** - Common issues
-- **[assets/docs/DEPLOYMENT_NOTES.md](assets/docs/DEPLOYMENT_NOTES.md)** - Configuration guide
 
 ---
 
